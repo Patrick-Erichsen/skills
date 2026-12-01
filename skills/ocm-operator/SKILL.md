@@ -83,7 +83,9 @@ supervisor isolation check even when the target environment is disposable.
 6. For an isolated preview that needs real model configuration and credentials,
    follow [references/model-config-seeding.md](references/model-config-seeding.md).
    Seed selected settings rather than cloning when sessions, channels, and
-   automations must stay out of the test environment.
+   automations must stay out of the test environment. Before recording, verify a
+   real reply through the intended agent and route; an override probe does not
+   test normal chat, and a populated model picker does not test authentication.
 
 7. When asked for latest-main testing or startup timing, follow
    [references/startup-benchmark.md](references/startup-benchmark.md) before

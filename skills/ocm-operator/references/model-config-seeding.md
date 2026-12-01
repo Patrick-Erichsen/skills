@@ -26,6 +26,15 @@ Inspect `models`, `auth.profiles`, `auth.order`, `agents.defaults.models`,
 the effective selected agent model over the global default. Copy neither the
 source agent roster nor its workspace paths.
 
+On the target, inspect the effective primary, fallbacks, existing session pin,
+provider plugin, runtime and credential owner for the agent that will do the
+work. Inspect its effective override policy separately. On current builds,
+`agents.defaults.models` stores aliases and per-model settings, not permissions;
+`agents.defaults.modelPolicy.allow` restricts explicit overrides, and an
+agent-specific policy replaces that default. On legacy builds, check the
+installed version's migration rules before touching a model map. Preserve
+policy and plugin restrictions; do not copy, clear or widen them to pass a test.
+
 Resolve credential ownership using the installed build's code or supported
 export API. Do not assume every build stores credentials in the same database.
 For builds with SQLite auth cells, inspect the source read-only:
@@ -47,8 +56,9 @@ Done when each required provider has a portable credential or a named blocker.
 
 ## 3. Prepare the target using its existing owner
 
-Enable the required, already-installed provider plugins without installing
-unrequested plugins. Preserve unrelated target settings. Inspect the installed
+Verify that the intended provider plugin is installed and permitted. Use its
+supported setup only within the target's existing authorization; a policy
+mismatch is not permission to enable a blocked plugin. Inspect the installed
 CLI help and Gateway RPC schemas before writes because ownership rules vary.
 
 Prefer the running target's authenticated management API. When a CLI requires
@@ -106,14 +116,14 @@ Read `config.get` from the target and retain its current hash. Send
 `config.patch` with `baseHash`, a JSON `raw` patch, and only the allowed fields:
 
 - `models`, including provider connection settings and target SecretRefs.
-- `agents.defaults.models`, explicitly replaced when a strict allowlist is used.
+- Only the required aliases and per-model settings in `agents.defaults.models`.
 - The effective source agent model as the target default.
 - Auth ordering and credential references remapped to returned target IDs.
 
-Use `replacePaths: ["agents.defaults.models"]` when supported by that build.
-Never replace the whole target config. Account for a possible target reload or
-restart, then reconnect to the same endpoint. Fail on concurrent modification
-rather than overwriting a newer config.
+Merge selected metadata without deleting unrelated entries. Never replace the
+whole target config or overwrite target policy with a source or fixture default.
+Account for a possible target reload or restart, then reconnect to the same
+endpoint. Fail on concurrent modification rather than overwriting a newer config.
 
 Done when the saved patch is valid, required SecretRefs resolve, and protected
 settings and browser pairing match their pre-transfer values.
@@ -121,8 +131,19 @@ settings and browser pairing match their pre-transfer values.
 ## 6. Prove readiness
 
 Check target `health`, `models.authStatus`, and `models.list` using the intended
-agent. Report configured inventory separately from live-tested providers.
-Run one bounded real inference through the target gateway:
+agent. Compare the runnable provider catalog with the intended model; a picker
+entry, alias or auth profile is not proof the model can answer. Report unknown
+model (discovery), override refused (selection policy), and provider rejected
+credentials (authentication) separately. Do not infer one from another.
+
+First test the route the user will use. For a chat demo, send a short, fresh
+challenge in the intended agent's chat without selecting a model explicitly.
+Verify a new reply to that input, the effective provider/model from the run,
+and any fallback. An installation greeting is not a user turn. If a specific
+provider is required, a fallback to a different provider is not a pass.
+
+If the task also needs explicit model selection, verify that the override is
+permitted and run a separate bounded probe on a build supporting this command:
 
 ```sh
 openclaw infer model run --gateway --agent TARGET_AGENT \
@@ -138,8 +159,8 @@ Check visible model selection, Connected state, and page errors. Do not let a
 wait for `Connect` match `Connected` before the app loads. Keep one-time links
 and bearer URLs private.
 
-Read back selected target credentials internally and compare with the source
-without exposing values. Recheck source configuration and protected target
-state; record sanitized evidence and any providers still missing credentials.
-Done when real inference and the rendered UI pass, or each failure has a
-concrete blocker. Leave the preview running for its agreed lifetime.
+Recheck protected target state and the read-only source. Report only sanitized
+proof: target agent, input marker, reply, observed provider/model, and any route
+not tested. Do not read back secret values to prove readiness. Start recording
+only after the needed route passes; otherwise state the failed layer and its
+owner. Leave the preview running for its agreed lifetime.
